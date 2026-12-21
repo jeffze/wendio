@@ -312,6 +312,14 @@ Pour tester un autre tenant en local sans DNS, utiliser le header `X-Tenant-Slug
 
 L'architecture est prévue pour supporter plusieurs thèmes (animaux, couleurs, etc.) au-delà des chiffres. Le vocabulaire est centralisé dans `data.js` — chaque thème futur aura son propre fichier de données interchangeable.
 
+## Version autonome (sans Internet)
+
+Pour les démonstrations sans réseau : le PC du meneur sert de serveur, les téléphones rejoignent par un Wi-Fi local.
+
+- `node scripts/construire-autonome.js` produit `Wendio-Windows.zip` et `Wendio-Mac.tar.gz` (Node inclus, guide `LISEZMOI.html`) dans `D:/_sources/Wendio/autonome/`. À relancer après un changement du jeu.
+- `HORS_LIGNE=1` (`hors-ligne.js`, ignoré si `NODE_ENV=production`) : le PC lui-même est meneur sans courriel, les QR portent son adresse Wi-Fi (`ADRESSE_LOCALE` pour la forcer), les polices viennent de `fonts/` (`scripts/telecharger-polices.js`).
+- Fichiers publics : `server.js` ne sert qu'une liste blanche. Tout nouveau fichier statique doit y être ajouté, sinon 404 (`test/exposition.test.js`).
+
 ## Audio
 
 WAV files in `sound/` are named `Wendat numbers {num}.wav`. **All 72 numbers have audio (1–72), plus 3 bonus files (73, 74, 75).** `jouerSon(num)` plays the file and fails silently if missing. The full vision is **3-in-1 audio**: Wendat → French → English per number (current files are Wendat only).

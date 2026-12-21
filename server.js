@@ -11,6 +11,12 @@ const auth   = require('./auth');
 const { confirmationGate } = require('./auth-gate');
 const email  = require('./email');
 const tenantMw = require('./tenant');
+const horsLigne = require('./hors-ligne');
+const { spawn } = require('child_process');
+
+const HORS_LIGNE = horsLigne.estActif();
+const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
 
 const app        = express();
 const httpServer = http.createServer(app);
@@ -23,6 +29,7 @@ app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '10kb' })); // formulaire de confirmation magic link
 app.use(tenantMw.attachTenant);
 app.use(auth.attachUser);
+if (HORS_LIGNE) app.use(horsLigne.meneurLocal);
 
 // ── Cache-busting auto ───────────────────────────────────────────────
 // Hash SHA1 des assets locaux au boot. Si un fichier change entre deux
@@ -73,6 +80,7 @@ console.log(`[wendio] asset version: ${ASSET_VERSION}`);
 // Les images posees en JS ne passent pas ici : elles utilisent
 // urlVersionnee() de data.js, qui relit ce meme ?v= depuis sa balise.
 function injectAssetVersion(html) {
+  if (HORS_LIGNE) html = horsLigne.adapterHtml(html, PORT);
   return html.replace(
     /((?:src|href)=["'])((?!https?:|\/\/|data:|#)[^"'?#]+\.(?:js|css|jpg|jpeg|png|svg|webp))(["'])/gi,
     (_m, prefix, url, suffix) => `${prefix}${url}?v=${ASSET_VERSION}${suffix}`
@@ -402,6 +410,7 @@ app.use('/cartes', express.static(path.join(__dirname, 'cartes'), {
 }));
 app.use('/sources', express.static(path.join(__dirname, 'sources')));
 app.use('/sound', express.static(path.join(__dirname, 'sound')));
+app.use('/fonts', express.static(path.join(__dirname, 'fonts')));
 
 // ── Config grille + règles de victoire : source unique dans data.js ──
 const { LIGNES, CLANS, genererCarte, victoireValide } = require('./data');
@@ -708,11 +717,30 @@ io.on('connection', socket => {
 // En prod (VPS derrière Caddy), bind sur 127.0.0.1 via HOST=127.0.0.1
 // dans le systemd unit. En dev local, default 0.0.0.0 pour tester depuis
 // un téléphone sur le LAN.
-const PORT = process.env.PORT || 3000;
-const HOST = process.env.HOST || '0.0.0.0';
+httpServer.on('error', e => {
+  if (e.code !== 'EADDRINUSE') throw e;
+  console.error(`Le port ${PORT} est déjà utilisé : Wendio est peut-être déjà ouvert.`);
+  process.exit(1);
+});
+
+// Version autonome : ouvre le jeu dans le navigateur du PC (« localhost » le
+// désigne comme meneur) et affiche l'adresse que verront les téléphones.
+function ouvrirNavigateur(url) {
+  const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
+    : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  spawn(cmd, args, { stdio: 'ignore' }).on('error', () => {});
+}
+
 httpServer.listen(PORT, HOST, () => {
   console.log('\n╔══════════════════════════════════════╗');
   console.log('║   ✅  Serveur WENDIO démarré          ║');
   console.log(`║   ${HOST}:${PORT}`);
   console.log('╚══════════════════════════════════════╝\n');
+  if (!HORS_LIGNE) return;
+  const ip = horsLigne.adresseLocale();
+  console.log(`Sur ce PC      : http://localhost:${PORT}`);
+  console.log(ip ? `Téléphones     : http://${ip}:${PORT}  (même Wi-Fi)`
+    : 'Téléphones     : aucun réseau détecté. Branche le Wi-Fi puis recharge la page.');
+  console.log('\nGarde cette fenêtre ouverte pendant la partie.');
+  if (process.env.OUVRIR_NAVIGATEUR === '1') ouvrirNavigateur(`http://localhost:${PORT}`);
 });

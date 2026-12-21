@@ -1053,7 +1053,7 @@
 
     socket.on('partie-creee', ({ code, clan }) => {
       codePartie = code;
-      const lien = window.location.origin + '/joueur-config.html?code=' + code;
+      const lien = (window.WENDIO_ORIGINE || window.location.origin) + '/joueur-config.html?code=' + code;
       document.getElementById('code-affiche').textContent = code;
       document.getElementById('lien-rejoin').textContent  = lien;
       document.getElementById('online-creation').style.display = 'none';
@@ -1338,7 +1338,7 @@
   // ── Popup QR « carte mobile » (support #16) — mode physique uniquement ──
   function ouvrirPopupQrMobile() {
     if (!clanChoisi) return;
-    const url = window.location.origin + '/joueur.html?mode=local&clan=' + encodeURIComponent(clanChoisi);
+    const url = (window.WENDIO_ORIGINE || window.location.origin) + '/joueur.html?mode=local&clan=' + encodeURIComponent(clanChoisi);
     const holder = document.getElementById('qr-mobile-holder');
     holder.replaceChildren();
     if (typeof QRCode !== 'undefined') {
