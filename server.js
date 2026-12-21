@@ -370,9 +370,10 @@ ${needCode ? `<input type="text" name="code" inputmode="numeric" autocomplete="o
 // ETag/Last-Modified donnent 304 si rien n'a change).
 app.get(/\.html$|^\/$/, (req, res, next) => {
   const file = req.path === '/' ? 'index.html' : req.path.slice(1);
+  // Securite : seules les pages a la racine, et sous le nom exact que verifie
+  // le middleware de connexion ci-dessus (sinon //meneur.html le contourne).
+  if (!/^[a-z0-9-]+\.html$/.test(file)) return next();
   const full = path.join(ROOT_DIR, file);
-  // Securite : empeche path traversal
-  if (!full.startsWith(ROOT_DIR + path.sep) && full !== ROOT_DIR) return next();
   if (!fs.existsSync(full)) return next();
   try {
     res.setHeader('Cache-Control', 'no-cache, must-revalidate');
@@ -382,6 +383,15 @@ app.get(/\.html$|^\/$/, (req, res, next) => {
   }
 });
 
+// Fichiers publics : liste blanche. Ne JAMAIS servir __dirname en entier, il
+// contient data/wendio.db (courriels des meneurs et sessions).
+const FICHIERS_PUBLICS = [
+  'i18n.js', 'data.js', 'auth-widget.js', 'qrcode.min.js', 'couverture.png', 'grain-mais.svg',
+];
+for (const f of FICHIERS_PUBLICS) {
+  app.get('/' + f, (_req, res) => res.sendFile(path.join(ROOT_DIR, f)));
+}
+
 // Les cartes sont remplacees a chaque lot fourni par le client, et leurs URLs
 // sont posees en JS (CLANS[].image) — donc hors du systeme ?v=HASH qui ne
 // couvre que les <script>/<link>. On force navigateur et Cloudflare a
@@ -390,10 +400,8 @@ app.get(/\.html$|^\/$/, (req, res, next) => {
 app.use('/cartes', express.static(path.join(__dirname, 'cartes'), {
   setHeaders: res => res.setHeader('Cache-Control', 'no-cache, must-revalidate'),
 }));
-
-// Sert tous les fichiers statiques (JS, CSS, audio, images, et les HTML
-// non interceptes par la regex ci-dessus en fallback).
-app.use(express.static(path.join(__dirname)));
+app.use('/sources', express.static(path.join(__dirname, 'sources')));
+app.use('/sound', express.static(path.join(__dirname, 'sound')));
 
 // ── Config grille + règles de victoire : source unique dans data.js ──
 const { LIGNES, CLANS, genererCarte, victoireValide } = require('./data');
